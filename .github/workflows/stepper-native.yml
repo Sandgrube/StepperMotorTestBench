@@ -1,0 +1,43 @@
+name: Stepper Testbench firmware regression
+on:
+  pull_request:
+    paths:
+      - 'Software/Stepper_Testbench_Software_LGT8F328/**'
+      - '.github/workflows/stepper-native.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Software/Stepper_Testbench_Software_LGT8F328/**'
+      - '.github/workflows/stepper-native.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stepper-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [g++, clang++]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Software/Stepper_Testbench_Software_LGT8F328
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Native sanitizer-backed tests
+        env:
+          CXX: ${{ matrix.cxx }}
+        run: python3 tools/run_tests.py
+      - name: Check single-file firmware is generated from current modular source
+        run: |
+          python3 tools/make_single_file.py
+          git diff --exit-code -- single_file/
